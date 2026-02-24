@@ -26,6 +26,7 @@
 #include <napi/native_api.h>
 #include <string>
 #include <unordered_map>
+#include "mdk/Player.h"
 
 #include "egl_core.h"
 
@@ -52,6 +53,7 @@ public:
 
 public:
   static std::unordered_map<std::string, PluginRender *> instance_;
+    mdk::Player player_;
   EGLCore *eglCore_;
   std::string id_;
   static int32_t hasDraw_;

@@ -26,9 +26,11 @@
 #include <js_native_api.h>
 #include <js_native_api_types.h>
 #include <string>
-
+#include <vulkan/vulkan.h>
 #include "../common/common.h"
 #include "../manager/plugin_manager.h"
+#include "mdk/global.h"
+#include "mdk/RenderAPI.h"
 #include "plugin_render.h"
 
 #define EXPECTED_FRAME_RATE 30
@@ -43,7 +45,8 @@ void OnSurfaceCreatedCB(OH_NativeXComponent *component, void *window) {
                  "OnSurfaceCreatedCB: component or window is null");
     return;
   }
-
+    
+    auto nw = (OHNativeWindow*)window;
   char idStr[OH_XCOMPONENT_ID_LEN_MAX + 1] = {'\0'};
   uint64_t idSize = OH_XCOMPONENT_ID_LEN_MAX + 1;
   if (OH_NativeXComponent_GetXComponentId(component, idStr, &idSize) !=
@@ -60,9 +63,18 @@ void OnSurfaceCreatedCB(OH_NativeXComponent *component, void *window) {
   int32_t xSize =
       OH_NativeXComponent_GetXComponentSize(component, window, &width, &height);
   if ((xSize == OH_NATIVEXCOMPONENT_RESULT_SUCCESS) && (render != nullptr)) {
-    if (render->eglCore_->EglContextInit(window, width, height)) {
+    /*if (render->eglCore_->EglContextInit(window, width, height)) {
       render->eglCore_->Background();
-    }
+    }*/
+        
+    //render->eglCore_->UpdateSize(width, height);
+        mdk::VulkanRenderAPI vkra{};
+        //vkra.max_version = VK_MAKE_VERSION(1, 0, 0);
+    //vkra.debug = 1; // crash if no layer found
+   // std::clog << w << "x" << h << "device_index: " << vkra.device_index << std::endl;
+    //render->player_.setRenderAPI(&vkra, window);
+                render->player_.updateNativeSurface(window, width, height);
+
   }
 }
 
@@ -148,6 +160,17 @@ int32_t PluginRender::hasChangeColor_ = 0;
 PluginRender::PluginRender(std::string &id) {
   this->id_ = id;
   this->eglCore_ = new EGLCore();
+    
+    mdk::setLogHandler([](mdk::LogLevel level, const char * msg){
+        
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_PRINT_DOMAIN, "mdk",
+                 "%{public}s", msg);
+    });
+    player_.setDecoders(mdk::MediaType::Video, {"ohcodec:copy=1", "FFmpeg"});
+    player_.setMedia("https://ks3-cn-beijing.ksyun.com/ksplayer/h265/outside_demo/v1.1.3/720P2M30fpsh265-wasmtest.flv");
+    //player_.setMedia("https://ks3-cn-beijing.ksyun.com/ksplayer/h265/mp4_resource/jinjie_265.mp4");
+    //player_.setMedia("http://qthttp.apple.com.edgesuite.net/1010qwoeiuryfg/2540_vod.m3u8");
+    player_.set(mdk::State::Playing);
 }
 
 PluginRender *PluginRender::GetInstance(std::string &id) {
@@ -181,6 +204,7 @@ void PluginRender::Export(napi_env env, napi_value exports) {
 
 napi_value PluginRender::NapiDrawPattern(napi_env env,
                                          napi_callback_info info) {
+    return {};
   OH_LOG_Print(LOG_APP, LOG_INFO, LOG_PRINT_DOMAIN, "PluginRender",
                "NapiDrawPattern");
   if ((env == nullptr) || (info == nullptr)) {
@@ -235,7 +259,7 @@ napi_value PluginRender::NapiDrawPattern(napi_env env,
 void PluginRender::Release(std::string &id) {
   PluginRender *render = PluginRender::GetInstance(id);
   if (render != nullptr) {
-    render->eglCore_->Release();
+    //render->eglCore_->Release();
     delete render->eglCore_;
     render->eglCore_ = nullptr;
     instance_.erase(instance_.find(id));
@@ -259,7 +283,7 @@ void PluginRender::OnSurfaceChanged(OH_NativeXComponent *component,
   uint64_t height;
   OH_NativeXComponent_GetXComponentSize(component, window, &width, &height);
   if (render != nullptr) {
-    render->eglCore_->UpdateSize(width, height);
+        render->player_.updateNativeSurface(window, width, height);
   }
 }
 
